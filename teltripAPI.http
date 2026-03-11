@@ -1,0 +1,6 @@
+@teltripAPI_HostAddress = http://localhost:5073
+
+GET {{teltripAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

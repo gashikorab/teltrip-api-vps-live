@@ -1,0 +1,17 @@
+/obj
+/bin
+/.vs
+/publish
+/Logs
+
+# Secrets
+appsettings.json
+appsettings.*.json
+*.pfx
+.env
+
+# VS / publish user files
+*.csproj.user
+*.pubxml.user
+*.save
+.DS_Store
