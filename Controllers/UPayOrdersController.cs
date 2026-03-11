@@ -19,7 +19,9 @@ namespace teltripAPI.Controllers
             using var doc = System.Text.Json.JsonDocument.Parse(rawBody);
             var root = doc.RootElement;
 
-            var resellerIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            var resellerIdClaim = User.FindFirst("resellerId")?.Value
+                ?? User.FindFirst("resellerid")?.Value
+                ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                 ?? User.FindFirst("nameid")?.Value
                 ?? User.FindFirst("sub")?.Value;
 
