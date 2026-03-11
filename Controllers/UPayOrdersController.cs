@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
 namespace teltripAPI.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/upay-orders")]
     public class UPayOrdersController : ControllerBase
@@ -16,7 +19,19 @@ namespace teltripAPI.Controllers
             using var doc = System.Text.Json.JsonDocument.Parse(rawBody);
             var root = doc.RootElement;
 
-            var resellerId = root.GetProperty("resellerId").GetInt64();
+            var resellerIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("nameid")?.Value
+                ?? User.FindFirst("sub")?.Value;
+
+            if (string.IsNullOrWhiteSpace(resellerIdClaim) || !long.TryParse(resellerIdClaim, out var resellerId))
+            {
+                return Unauthorized(new
+                {
+                    success = false,
+                    message = "Invalid reseller identity. Please log in again."
+                });
+            }
+
             var packageId = root.GetProperty("packageId").GetInt64();
             var packageTemplateId = root.GetProperty("packageTemplateId").GetInt64();
             var customerName = root.GetProperty("customerName").GetString() ?? "";
