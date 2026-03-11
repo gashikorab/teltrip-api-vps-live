@@ -7,6 +7,7 @@ using teltripAPI.Models.POS.Reseller;
 using teltripAPI.Repository.POS;
 using System.Security.Claims;
 using teltripAPI.Services;
+using Npgsql;
 
 namespace teltripAPI.Controllers.POS
 {
@@ -655,6 +656,68 @@ namespace teltripAPI.Controllers.POS
                 );
 
                 return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message, type = ex.GetType().FullName });
+            }
+        }
+
+        // =========================================================
+        // ✅ GET UPAY ORDERS (reseller sees ONLY his own resellerId)
+        // GET /api/pos/Resellers/upay-orders?limit=&offset=
+        // =========================================================
+        [HttpGet("upay-orders")]
+        public async Task<IActionResult> GetUpayOrders(
+            [FromQuery] int limit = 50,
+            [FromQuery] int offset = 0)
+        {
+            try
+            {
+                int resellerId = await GetResellerIdFromTokenAsync();
+                if (resellerId == 0)
+                    return StatusCode(500, "Reseller id is invalid, please log out and log in again to refresh user token");
+
+                await using var conn = new NpgsqlConnection("Host=127.0.0.1;Port=5432;Username=teltrip;Password=Teltrip123..??;Database=korabteltrip_staging;");
+                await conn.OpenAsync();
+
+                var sql = @"
+                    SELECT
+                        id,
+                        local_order_id,
+                        customer_email,
+                        amount,
+                        payment_status,
+                        delivery_status,
+                        created_at
+                    FROM upay_orders
+                    WHERE reseller_id = @resellerId
+                    ORDER BY created_at DESC
+                    LIMIT @limit OFFSET @offset";
+
+                var rows = new List<object>();
+
+                await using var cmd = new NpgsqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("resellerId", resellerId);
+                cmd.Parameters.AddWithValue("limit", limit);
+                cmd.Parameters.AddWithValue("offset", offset);
+
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    rows.Add(new
+                    {
+                        id = reader.GetInt32(0),
+                        local_order_id = reader.GetString(1),
+                        customer_email = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                        amount = reader.GetDecimal(3),
+                        payment_status = reader.GetString(4),
+                        delivery_status = reader.GetString(5),
+                        created_at = reader.GetDateTime(6)
+                    });
+                }
+
+                return Ok(rows);
             }
             catch (Exception ex)
             {
